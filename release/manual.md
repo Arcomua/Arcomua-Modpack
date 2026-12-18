@@ -1,0 +1,1 @@
+- Since 26.4.1 has already been released, 26.4 will not receive further updates.
