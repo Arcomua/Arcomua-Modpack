@@ -229,13 +229,13 @@
     "curseForgeHash": 1545171582,
     "modrinthHash": "eaa00c3f27e4f6fa9d3773ea73c880b880db1057"
   },
-  "EclipseUI-fabric-1.0.5-fabric-26.3.jar": {
-    "jarName": "EclipseUI-fabric-1.0.5-fabric-26.3.jar",
+  "EclipseUI-fabric-1.0.6-fabric-26.3.jar": {
+    "jarName": "EclipseUI-fabric-1.0.6-fabric-26.3.jar",
     "modId": "eclipseui",
     "name": "EclipseUI",
-    "version": "1.0.5+mc26.3-fabric",
-    "curseForgeHash": 2179038721,
-    "modrinthHash": "1a1fb1dba40e50912684e0745e2363e4ca49d104"
+    "version": "1.0.6+mc26.3-fabric",
+    "curseForgeHash": 865883378,
+    "modrinthHash": "138c54836caffb2d71b53730156049b4b93857ad"
   },
   "EnchantmentDescriptions-fabric-MC26.3-26.3.0.2.jar": {
     "jarName": "EnchantmentDescriptions-fabric-MC26.3-26.3.0.2.jar",

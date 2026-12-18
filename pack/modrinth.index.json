@@ -752,7 +752,7 @@
         "sha1": "ea4557257cdd016122de7c7a2c4dbe97c4645859",
         "sha512": "9ff2b8b5cc24508629d60554a5bb91a515b8500a27f83c0f7948a6ba61b9eab7e472827a494dbe5912fc8292c01816cacf6096a35593347e973b91b168fe2d95"
       },
-      "path": "mods/jasione-1.1.0+26.1.2-fabric.jar"
+      "path": "mods/jasione-1.1.0+26.1.2-fabric.jar.disabled"
     },
     {
       "downloads": [
@@ -1749,5 +1749,5 @@
   "game": "minecraft",
   "name": "Arcomua Cloth",
   "summary": "Powered by Arcomua Team",
-  "versionId": "26.3-fabric-261219"
+  "versionId": "26.3-fabric-261219-fix1"
 }
