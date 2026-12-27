@@ -14,7 +14,7 @@ python -m pip install --upgrade .
 arpack --help
 ```
 
-GitHub CLI is only required for local yank/restore commands:
+Install GitHub CLI and sign in to use `arpack list`, `arpack yank`, or `arpack restore`.
 
 ```bash
 gh auth login
@@ -99,7 +99,23 @@ arpack import pack.mrpack \
 
 The version-branch push triggers GitHub Actions, which builds the `.mrpack`, publishes it to Modrinth, and creates the GitHub Release.
 
-## 6. Yank or restore a version
+## 6. List and withdraw published versions
+
+Run `arpack list` on any branch. The first column (`#`) numbers releases from newest to oldest by publication time. The list includes releases and pre-releases with a matching `.mrpack` asset. It excludes drafts and older versions published only on Modrinth.
+
+For example, if the version you want is number 5, preview it and then request the withdrawal.
+
+```bash
+arpack list
+arpack yank 5 --dry-run
+arpack yank 5
+```
+
+Check the product, Modrinth version number, and GitHub tag. Type `YANK` to confirm or press Enter to cancel. To record a reason, use `arpack yank 5 --reason "Crash on startup"`. Check Actions for completion. The workflow archives the version on Modrinth and changes the GitHub Release to a draft.
+
+Use `arpack list --line cloth --minecraft 26.2` to narrow the list while keeping the original numbers. Each `list` refreshes the selection in this Git worktree. Only numbers shown in that latest list are valid. Git stores the selection locally outside the tracked files. A new publication between commands cannot shift your selection. If the target changes or is withdrawn, run `arpack list` again.
+
+## 7. Manage versions by branch or date
 
 Yank the version recorded by the current branch:
 
@@ -107,10 +123,11 @@ Yank the version recorded by the current branch:
 arpack yank --reason "Crash on startup"
 ```
 
-Restore it:
+Restore the current branch's version or specify the line, Minecraft version and date. For both `yank` and `restore`, setting `--date` clears the branch's default suffix. Include `--release-id` if the target has a suffix.
 
 ```bash
 arpack restore
+arpack restore --line cloth --minecraft 26.3 --date 261219 --release-id fix1
 ```
 
 The same operation is available from:

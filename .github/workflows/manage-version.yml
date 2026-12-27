@@ -37,6 +37,10 @@ on:
         description: Optional internal reason
         required: false
         type: string
+      github_release_id:
+        description: Filled by arpack yank <number>. Leave blank for manual runs.
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -61,8 +65,30 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Verify GitHub Release before changing either service
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINE: ${{ inputs.line }}
+          MINECRAFT: ${{ inputs.minecraft }}
+          DATE: ${{ inputs.date }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          EXPECTED_ID: ${{ inputs.github_release_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="$LINE-$MINECRAFT-$DATE"
+          if [[ -n "$RELEASE_ID" ]]; then
+            TAG="$TAG-$RELEASE_ID"
+          fi
+          ID=$(gh release view "$TAG" --json databaseId,isImmutable --jq 'select(.isImmutable != true) | .databaseId')
+          if [[ ! "$ID" =~ ^[0-9]+$ || ( -n "$EXPECTED_ID" && "$ID" != "$EXPECTED_ID" ) ]]; then
+            echo "::error::Release changed or is immutable. Refresh with arpack list."
+            exit 1
+          fi
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
       - name: Change Modrinth version status
-        id: manage
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           LINE: ${{ inputs.line }}
@@ -73,12 +99,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="$LINE-$MINECRAFT-$DATE"
-          if [[ -n "$RELEASE_ID" ]]; then
-            TAG="$TAG-$RELEASE_ID"
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-
           python ci/manage_version.py \
             --config config/products.toml \
             --action "$ACTION" \
@@ -90,16 +110,16 @@ jobs:
       - name: Hide or restore GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.manage.outputs.tag }}
+          ID: ${{ steps.target.outputs.id }}
           ACTION: ${{ inputs.action }}
         shell: bash
         run: |
           set -euo pipefail
-          gh release view "$TAG" >/dev/null
-          if [[ "$ACTION" == "yank" ]]; then
-            gh release edit "$TAG" --draft=true
-          else
-            gh release edit "$TAG" --draft=false
+          draft=false
+          if [[ "$ACTION" == "yank" ]]; then draft=true; fi
+          if ! gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F "draft=$draft" --silent; then
+            echo "::error::Modrinth was updated but GitHub was not confirmed. Check both services and rerun this job to retry."
+            exit 1
           fi
 
       - name: Write operation summary

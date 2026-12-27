@@ -37,7 +37,7 @@ This repository uses `arpack` and GitHub Actions to build and publish version br
 - Git
 - Python 3.11+
 - A launcher or management tool that can export the Modrinth `.mrpack` format
-- GitHub CLI `gh` only when using local `yank` or `restore` commands
+- GitHub CLI `gh` for `list`, `yank`, and `restore` (sign in with `gh auth login`)
 
 ### 1. Deploy the files to `Main` / 将工作流部署到 `Main`
 
@@ -114,9 +114,14 @@ Available commands should include:
 ```text
 import
 check
+list
 yank
 restore
 ```
+
+Run `arpack list` to find the release number. If the target is #5, preview it with `arpack yank 5 --dry-run`, then use `arpack yank 5` and type `YANK` to confirm.
+
+运行 `arpack list` 查看已发布版本的编号。例如目标编号为 5 时，先用 `arpack yank 5 --dry-run` 预览，再运行 `arpack yank 5` 并输入 `YANK` 确认撤回。
 
 For the day-to-day publishing procedure, see:
 

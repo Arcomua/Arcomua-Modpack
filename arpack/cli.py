@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -30,6 +29,7 @@ from .core import (
     write_json,
     write_release_toml,
 )
+from .published import list_published, select_published
 from .release import run_release
 
 VERSION_WORKFLOW_PATH = Path(".github/workflows/publish-version.yml")
@@ -348,13 +348,15 @@ def resolve_manage_target(
         release = read_release_toml(release_file)
         line = line or str(release.get("product", ""))
         minecraft = minecraft or str(release.get("minecraft", ""))
-        release_date = release_date or release["date"]
-        release_id = release_id if release_id is not None else release.get("release_id", "")
+        if not release_date:
+            release_date = release["date"]
+            if release_id is None:
+                release_id = release.get("release_id", "")
 
     if not line or not minecraft or not release_date:
+        hint = "Run `arpack list` then `arpack yank <number>`, or " if args.command == "yank" else ""
         raise WorkflowError(
-            "Unable to determine the target. Run this on a version branch, or provide "
-            "--line, --minecraft, and --date."
+            hint + "specify --line, --minecraft and --date, or run this on a version branch."
         )
 
     product = product_for_line(config, line)
@@ -374,13 +376,15 @@ def dispatch_manage_workflow(
     reason: str,
     yes: bool,
     dry_run: bool,
+    github_id: int | None = None,
 ) -> None:
     tag = release_tag(line, minecraft, release_date, release_id)
     if dry_run:
+        if github_id is None:
+            print(f"Action: {action}")
+            print(f"Tag: {tag}")
+            print(f"Reason: {reason or '(none)'}")
         print("Dry run only. No GitHub workflow was dispatched.")
-        print(f"Action: {action}")
-        print(f"Tag: {tag}")
-        print(f"Reason: {reason or '(none)'}")
         return
 
     if not shutil.which("gh"):
@@ -389,13 +393,12 @@ def dispatch_manage_workflow(
             "Install it or run the Manage published version workflow in GitHub Actions."
         )
 
-    auth = subprocess.run(["gh", "auth", "status"], cwd=repo)
-    if auth.returncode != 0:
-        raise WorkflowError("GitHub CLI is not authenticated. Run `gh auth login` first.")
-
     confirmation = "YANK" if action == "yank" else "RESTORE"
     if not yes:
-        answer = input(f"{confirmation} {tag}? Type {confirmation} to continue: ").strip()
+        try:
+            answer = input(f"{confirmation} {tag}? Type {confirmation} to continue: ").strip()
+        except (EOFError, KeyboardInterrupt) as exc:
+            raise WorkflowError("Operation cancelled") from exc
         if answer != confirmation:
             raise WorkflowError("Operation cancelled")
 
@@ -419,6 +422,8 @@ def dispatch_manage_workflow(
         "-f",
         f"reason={reason}",
     ]
+    if github_id is not None:
+        command.extend(["-f", f"github_release_id={github_id}"])
     result = subprocess.run(command, cwd=repo)
     if result.returncode != 0:
         raise WorkflowError("Unable to dispatch the GitHub version-management workflow")
@@ -431,7 +436,24 @@ def dispatch_manage_workflow(
 def manage_command(args: argparse.Namespace, action: str) -> int:
     repo = find_repo_root(Path.cwd())
     config = config_from_repository(repo, args.config)
-    line, minecraft, release_date, release_id = resolve_manage_target(repo, config, args)
+    github_id = None
+    if action == "yank" and args.number is not None:
+        if any(v is not None for v in (args.line, args.minecraft, args.date, args.release_id)):
+            raise WorkflowError(
+                "Use either a list number or --line/--minecraft/--date/--release-id. "
+                "Apply filters to `arpack list` first."
+            )
+        selected = select_published(repo, config, args.number)
+        github_id = selected.github_id
+        line, minecraft = selected.product.branch_line, selected.minecraft
+        release_date, release_id = selected.date, selected.release_id
+        print(f"#{args.number}  {selected.product.display_name}")
+        print(f"Modrinth: archive {selected.version}")
+        print(f"GitHub: move {selected.tag} to drafts")
+        if args.reason:
+            print(f"Reason: {args.reason}")
+    else:
+        line, minecraft, release_date, release_id = resolve_manage_target(repo, config, args)
     dispatch_manage_workflow(
         repo=repo,
         default_branch=config.default_branch,
@@ -443,13 +465,18 @@ def manage_command(args: argparse.Namespace, action: str) -> int:
         reason=args.reason or "",
         yes=args.yes,
         dry_run=args.dry_run,
+        github_id=github_id,
     )
     return 0
 
 
-def add_manage_arguments(parser: argparse.ArgumentParser) -> None:
+def add_product_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--line", choices=["cloth", "anvil"])
     parser.add_argument("--minecraft", help="Minecraft version, for example 26.2")
+
+
+def add_manage_arguments(parser: argparse.ArgumentParser) -> None:
+    add_product_arguments(parser)
     parser.add_argument("--date", help="Published version date in YYMMDD format")
     parser.add_argument("--release-id", help="Optional release ID, for example fix1")
     parser.add_argument("--reason", help="Optional internal reason recorded in the workflow run")
@@ -460,7 +487,7 @@ def add_manage_arguments(parser: argparse.ArgumentParser) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="arpack",
-        description="Import, validate, publish, yank, and restore Arcomua mrpacks.",
+        description="Import, validate, publish, list, yank, and restore Arcomua mrpacks.",
     )
     parser.add_argument(
         "--config",
@@ -504,10 +531,20 @@ def main(argv: list[str] | None = None) -> int:
         help="Build only once instead of verifying identical output",
     )
 
+    listing = subparsers.add_parser(
+        "list",
+        help="List published workflow versions, newest first",
+        description="Filter published versions without changing their numbers. Use arpack yank <number> to withdraw one.",
+    )
+    add_product_arguments(listing)
 
     yank = subparsers.add_parser(
         "yank",
         help="Archive a buggy Modrinth version and hide its GitHub Release",
+        epilog="Example: arpack list, then arpack yank 5 --dry-run or arpack yank 5",
+    )
+    yank.add_argument(
+        "number", nargs="?", type=int, help="Number from your last arpack list in this worktree",
     )
     add_manage_arguments(yank)
 
@@ -523,6 +560,11 @@ def main(argv: list[str] | None = None) -> int:
             return import_command(args)
         if args.command == "check":
             return check_command(args)
+        if args.command == "list":
+            repo = find_repo_root(Path.cwd())
+            config = config_from_repository(repo, args.config)
+            list_published(repo, config, line=args.line, minecraft=args.minecraft)
+            return 0
         if args.command == "yank":
             return manage_command(args, "yank")
         if args.command == "restore":

@@ -981,6 +981,12 @@ def modify_modrinth_version_status(
             f"Unable to query Modrinth version (HTTP {status}): {existing}"
         )
 
+    if (
+        existing.get("project_id") != project.modrinth_project_id
+        or existing.get("version_number") != full_version
+    ):
+        raise WorkflowError(f"Modrinth returned a different project or version for {full_version}")
+
     version_id = str(existing.get("id", "")).strip()
     if not version_id:
         raise WorkflowError("Modrinth returned a version without an ID")

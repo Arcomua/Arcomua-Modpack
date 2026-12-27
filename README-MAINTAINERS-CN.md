@@ -21,7 +21,7 @@ py -3 -m pip install --upgrade .
 arpack --help
 ```
 
-使用本地一键下架或恢复功能时，还需要安装并登录 GitHub CLI：
+使用 `arpack list`、`arpack yank` 或 `arpack restore` 时，还需要安装并登录 GitHub CLI：
 
 ```bash
 gh auth login
@@ -116,7 +116,23 @@ arpack import pack.mrpack \
 
 推送版本分支后，GitHub Actions会自动构建、上传Modrinth，并创建GitHub Release。
 
-## 6. 下架或恢复版本
+## 6. 查看和撤回已发布版本
+
+在仓库的任意分支运行 `arpack list`。列表按实际发布时间从新到旧排序，第一列 `#` 是撤回用的编号。列表包括带有匹配 `.mrpack` 附件的正式版和预发布版，排除 GitHub 草稿和仅在 Modrinth 发布的历史版本。
+
+例如，目标版本在列表中的编号为 5 时，先预览，再确认撤回。
+
+```bash
+arpack list
+arpack yank 5 --dry-run
+arpack yank 5
+```
+
+核对产品、Modrinth 版本号和 GitHub 标签后，输入 `YANK` 确认。直接回车即可取消。可以用 `arpack yank 5 --reason "Crash on startup"` 记录原因。提交后请在 Actions 中查看执行结果。工作流会归档 Modrinth 版本，并将 GitHub Release 转为草稿。
+
+可以用 `arpack list --line cloth --minecraft 26.2` 缩小范围。筛选保留完整列表中的编号。每次运行 `list` 都会刷新当前工作区的编号，只能选择最近一次列表中显示的编号。列表保存于 Git 内部目录，不会随提交上传。期间有新版本发布时，原编号仍指向原版本。目标已撤回或已变化时，请重新运行 `arpack list` 核对。
+
+## 7. 按分支或日期管理版本
 
 下架当前版本分支记录的版本：
 
@@ -124,10 +140,11 @@ arpack import pack.mrpack \
 arpack yank --reason "Crash on startup"
 ```
 
-恢复：
+恢复时可以使用当前分支记录的版本，也可以指定产品线、Minecraft 版本和日期。撤回或恢复时，一旦指定 `--date`，就不会沿用分支里的发布后缀。目标带有后缀时，请同时指定 `--release-id`。
 
 ```bash
 arpack restore
+arpack restore --line cloth --minecraft 26.3 --date 261219 --release-id fix1
 ```
 
 也可以在 GitHub 网页中运行：
